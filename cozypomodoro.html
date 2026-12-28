@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cozy pixel timer</title>
+<meta name="claude:search" content="A small pink and yellow pixel-style focus timer. Switch between a 25-minute focus session and a 5-minute break, then start, pause or reset. The time shows on flip-clock cards. It resembles a Pomodoro timer widget.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--page:#fff8e7;--ink:#6b2d4a;--pink:#ffc2d6;--hot:#ff8fb3;--yellow:#ffe58a;--cream:#fff6c9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#2c1a26;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#2c1a26;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{display:grid;place-items:center;background:var(--page);font-family:"Press Start 2P",monospace;color:var(--ink)}
+.widget{width:300px;height:200px;background:var(--pink);border:4px solid var(--ink);border-radius:28px;background-image:radial-gradient(#fff9 3px,transparent 4px);background-size:22px 22px;box-shadow:inset 0 0 0 4px var(--cream),6px 6px 0 var(--hot);padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.row{display:flex;gap:10px}
+button{flex:1;font:inherit;font-size:9px;color:var(--ink);background:var(--cream);border:3px solid var(--ink);padding:8px 4px;border-radius:14px;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed="true"],#go{background:var(--yellow)}
+button[aria-pressed="true"]{box-shadow:none;transform:translateY(3px)}
+#time{display:flex;justify-content:center;align-items:center;gap:6px;font-size:30px}
+.d{position:relative;width:46px;height:62px;perspective:200px;filter:drop-shadow(0 4px 0 var(--hot))}
+.d i{position:absolute;left:0;width:100%;height:31px;overflow:hidden;font-style:normal;background:var(--cream);border:3px solid var(--ink);backface-visibility:hidden}
+.d b{display:block;height:56px;line-height:62px;text-align:center;font-weight:400}
+.d .t,.d .ft{top:0;border-bottom-width:1px;border-radius:7px 7px 0 0;transform-origin:bottom}
+.d .bt,.d .fb{top:31px;border-top-width:1px;border-radius:0 0 7px 7px;background:var(--yellow);transform-origin:top}
+.d .bt b,.d .fb b{margin-top:-29px}
+.d .fb{transform:rotateX(90deg)}
+.flip .ft{animation:down .25s ease-in forwards}
+.flip .fb{animation:up .25s .25s ease-out forwards}
+.c{font-size:12px;line-height:20px;color:var(--hot);text-align:center}
+#mood{font-size:8px;text-align:center;white-space:pre}
+@keyframes down{to{transform:rotateX(-90deg)}}
+@keyframes up{to{transform:rotateX(0)}}
+@media (prefers-reduced-motion:reduce){.d .ft,.d .fb{display:none}}
+</style>
+</head>
+<body>
+<main class="widget">
+  <div class="row">
+    <button id="focus" aria-pressed="true">♥ Focus 25</button>
+    <button id="rest" aria-pressed="false">☕ Break 5</button>
+  </div>
+  <div id="time" role="timer"></div>
+  <div id="mood"></div>
+  <div class="row">
+    <button id="go">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let total=1500,left=1500,end=0,tick=null;
+const card='<span class="d" aria-hidden="true"><i class="t"><b></b></i><i class="bt"><b></b></i><i class="ft"><b></b></i><i class="fb"><b></b></i></span>';
+$("time").innerHTML=card+card+"<span class=\"c\" aria-hidden=\"true\">♥<br>♥</span>"+card+card;
+const cards=document.querySelectorAll(".d"),calm=matchMedia("(prefers-reduced-motion:reduce)");
+function flip(el,v){
+  const old=el.dataset.v;
+  if(old===v)return;
+  el.dataset.v=v;
+  const [t,bt,ft,fb]=el.querySelectorAll("b");
+  t.textContent=fb.textContent=v;
+  ft.textContent=old??v;
+  bt.textContent=calm.matches?v:old??v;
+  el.classList.remove("flip");
+  if(old!==undefined){void el.offsetWidth;el.classList.add("flip")}
+  else bt.textContent=v;
+}
+function show(){
+  const s=Math.ceil(left);
+  const m=String(Math.floor(s/60)).padStart(2,"0"),sec=String(s%60).padStart(2,"0");
+  [...m+sec].forEach((v,i)=>flip(cards[i],v));
+  $("time").setAttribute("aria-label",m+":"+sec);
+  $("mood").textContent=!left?"\\(^o^)/  yay, done!":tick?(total>300?"=^-^=  you got this":"=^o^=  snack time"):left<total?"=u.u=  paused":"=^.^=  ready?";
+  document.title=m+":"+sec+" – Cozy pixel timer";
+}
+function stop(label){clearInterval(tick);tick=null;$("go").textContent=label||"Start"}
+function mode(sec,id){
+  stop();total=left=sec;
+  for(const b of ["focus","rest"])$(b).setAttribute("aria-pressed",b===id);
+  show();
+}
+$("focus").onclick=()=>mode(1500,"focus");
+$("rest").onclick=()=>mode(300,"rest");
+$("reset").onclick=()=>{stop();left=total;show()};
+$("go").onclick=()=>{
+  if(tick){left=Math.max(0,(end-Date.now())/1000);stop();show();return}
+  if(left<=0)left=total;
+  end=Date.now()+left*1000;
+  $("go").textContent="Pause";
+  show();
+  tick=setInterval(()=>{
+    left=Math.max(0,(end-Date.now())/1000);
+    show();
+    if(!left){stop("Again ♥");show()}
+  },200);
+};
+</script>
+</body>
+</html>
